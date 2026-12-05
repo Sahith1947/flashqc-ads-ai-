@@ -21,6 +21,95 @@ const PLATFORM_LABELS = {
     tiktok: 'TikTok Ads',
 };
 
+const AD_PROVIDERS = [
+    { name: 'Meta Ads', api: 'facebook', page: '/facebook-campaigns', icon: Target },
+    { name: 'Google Ads', api: 'google-ads', page: '/google-ads', icon: TrendingUp },
+    { name: 'TikTok Ads', api: 'tiktok-ads', page: '/tiktok-ads', icon: Music2 },
+];
+
+function ClientConnections() {
+    const { authFetch } = useAuth();
+    const [accounts, setAccounts] = useState({});
+    const [busy, setBusy] = useState('');
+    const [message, setMessage] = useState('');
+    const clientLink = new URL('/', window.location.origin).href;
+
+    useEffect(() => {
+        let active = true;
+        AD_PROVIDERS.forEach(async ({ api }) => {
+            let account = null;
+            try {
+                const response = await authFetch(`${API_URL}/${api}/connection`);
+                if (response.ok) account = await response.json();
+            } catch {
+                // A provider can be unavailable while the others are working.
+            }
+            if (active) setAccounts(current => ({ ...current, [api]: account }));
+        });
+        return () => { active = false; };
+    }, [authFetch]);
+
+    async function connect({ api, name }) {
+        setBusy(api);
+        setMessage('');
+        try {
+            const response = await authFetch(`${API_URL}/${api}/oauth/start`);
+            const data = await response.json();
+            if (!response.ok || !data.oauth_url) {
+                throw new Error(typeof data.detail === 'string' ? data.detail : 'Please try again or contact your agency.');
+            }
+            window.location.assign(data.oauth_url);
+        } catch (error) {
+            setMessage(`${name} could not connect. ${error.message}`);
+            setBusy('');
+        }
+    }
+
+    async function copyLink() {
+        try {
+            await navigator.clipboard.writeText(clientLink);
+            setMessage('Link copied. Ask your client to sign in with their own workspace login.');
+        } catch {
+            setMessage(`Client sign-in link: ${clientLink}`);
+        }
+    }
+
+    return (
+        <section className="rounded-xl border border-gray-200 bg-white p-5 space-y-4">
+            <div className="flex flex-wrap justify-between items-start gap-3">
+                <div>
+                    <h2 className="text-lg font-bold text-gray-900">Your ad accounts</h2>
+                    <p className="text-sm text-gray-600">Choose a platform, sign in there, and select the ad account you manage.</p>
+                </div>
+                <button type="button" onClick={copyLink} className="text-sm font-medium text-amber-800 underline">Copy client sign-in link</button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+                {AD_PROVIDERS.map(provider => {
+                    const { api, name, icon: Icon, page } = provider;
+                    const account = accounts[api];
+                    const status = account === undefined ? 'Checking connection…' : account === null ? 'Status unavailable' :
+                        account.connected ? account.account_name || 'Connected' : 'Not connected';
+                    return (
+                        <div key={api} className="rounded-lg border p-4 space-y-2">
+                            <h3 className="flex items-center gap-2 font-semibold"><Icon size={18} />{name}</h3>
+                            <p className="text-sm text-gray-600">{status}</p>
+                            {account?.connected ? (
+                                <Link to={page} className="text-sm font-medium text-amber-800 underline">Manage account</Link>
+                            ) : (
+                                <button type="button" disabled={Boolean(busy) || account === undefined} onClick={() => connect(provider)}
+                                    className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                                    {busy === api ? 'Opening…' : `Connect ${name}`}
+                                </button>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+            {message && <p role="status" className="text-sm text-gray-700">{message}</p>}
+        </section>
+    );
+}
+
 const OVERVIEW_COLUMNS = [
     { key: 'platform', label: 'Platform', numeric: false, format: (v) => PLATFORM_LABELS[v] || v },
     { key: 'campaign_name', label: 'Campaign', numeric: false },
@@ -94,6 +183,8 @@ export default function Overview() {
                 <p className="text-sm sm:text-base text-gray-600">Meta and Google Ads campaign performance, side by side</p>
             </div>
 
+            <ClientConnections />
+
             {errorEntries.length > 0 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-1">
                     {errorEntries.map(([platform, message]) => (
@@ -123,29 +214,6 @@ export default function Overview() {
                             </Bar>
                         </BarChart>
                     </ResponsiveContainer>
-                </div>
-            )}
-
-            {/* Empty state CTA: a fresh account lands here with zero
-                connections — give the operator a direct action instead of a
-                bare "no campaigns" table. */}
-            {!loading && campaigns.length === 0 && (
-                <div className="bg-white rounded-xl border border-amber-200 shadow-sm p-6 sm:p-8 text-center">
-                    <h2 className="text-lg font-bold text-gray-900">Connect your first ad account</h2>
-                    <p className="text-sm text-gray-600 mt-2 max-w-md mx-auto">
-                        Link Meta Ads, Google Ads, or TikTok Ads to see cross-platform performance here.
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-3 justify-center mt-5">
-                        <Link to="/facebook-campaigns" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 text-white rounded-lg font-medium hover:bg-amber-700 transition-colors">
-                            <Target size={18} /> Connect Meta Ads
-                        </Link>
-                        <Link to="/google-ads" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-amber-300 text-amber-800 rounded-lg font-medium hover:bg-amber-50 transition-colors">
-                            <TrendingUp size={18} /> Connect Google Ads
-                        </Link>
-                        <Link to="/tiktok-ads" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-amber-300 text-amber-800 rounded-lg font-medium hover:bg-amber-50 transition-colors">
-                            <Music2 size={18} /> Connect TikTok Ads
-                        </Link>
-                    </div>
                 </div>
             )}
 
