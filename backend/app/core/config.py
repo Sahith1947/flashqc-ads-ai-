@@ -1,7 +1,9 @@
 import os
 from dotenv import load_dotenv
+from app.core.env_fallbacks import apply_env_fallbacks
 
 load_dotenv()
+apply_env_fallbacks()
 
 class Settings:
     PROJECT_NAME: str = "Facebook Ad Automation App"
