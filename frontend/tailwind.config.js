@@ -45,6 +45,8 @@ export default {
     extend: {
       colors: {
         amber: accent,
+        // FlashQC accent: a restrained coral. 600/700 pass WCAG AA with white text.
+        coral: { 50: '#fdf3f0', 100: '#fbe3dc', 200: '#f5c2b4', 600: '#c4452d', 700: '#a63923', 800: '#86301e' },
       },
     },
   },
