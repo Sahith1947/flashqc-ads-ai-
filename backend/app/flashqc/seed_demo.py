@@ -16,6 +16,7 @@ from app.core.token_encryption import encrypt_token
 from app.database import SessionLocal
 from app.models import Role, User
 from app.flashqc.models import AdConnection, DailyInsight, Integration, Lead, Workspace, WorkspaceMember
+from app.flashqc import insights, profile
 from app.flashqc.service import settings_for, sync_connection
 from app.flashqc.automation import analyze
 
@@ -78,7 +79,32 @@ async def main():
                                 qualified_at=when if q else None,
                                 sale_value=rnd.choice([0, 0, 120, 250]) if q else None, sale_at=when if q else None))
             db.commit()
+            site = "https://sunrise-dental.example.com" if name.startswith("Sunrise") else "https://kopi-cafe.example.com"
+            await profile.scan(db, ws, url=site)
             await analyze(db, ws)
+        # Peer dental clinics, visible only to the agency admin: they give the
+        # demo a category benchmark (which needs 3+ accounts). Still fake data.
+        for i in range(1, 5):
+            ws = db.query(Workspace).filter(Workspace.name == f"Demo peer clinic {i}").first()
+            if ws is None:
+                ws = Workspace(name=f"Demo peer clinic {i}", is_demo=True)
+                db.add(ws)
+                db.flush()
+            c = db.query(AdConnection).filter_by(workspace_id=ws.id, provider="meta").first()
+            if c is None:
+                c = AdConnection(workspace_id=ws.id, provider="meta", is_demo=True, status="connected",
+                                 external_account_id=f"act_20000000{i}", account_name=f"Peer clinic {i}", currency="USD",
+                                 timezone="Asia/Jakarta", encrypted_access_token=encrypt_token("demo"),
+                                 encrypted_refresh_token=encrypt_token("demo"), page_ids=[])
+                db.add(c)
+            p = profile.get_or_create(db, ws.id)
+            p.category, p.category_source, p.status, p.name = "dental", "user", "ready", f"Peer clinic {i}"
+            db.commit()
+            await sync_connection(db, c, days=45)
+        insights.refresh_benchmarks(db)
+        for ws in db.query(Workspace).filter(Workspace.name.in_([n for n, _ in clients])).all():
+            p = profile.get_or_create(db, ws.id)
+            p.suggestions = profile.suggest(db, ws, p)  # now with the benchmark
         db.commit()
     print("Demo data ready. Sign in as admin@agency.example.com or owner@sunrise.example.com.")
 

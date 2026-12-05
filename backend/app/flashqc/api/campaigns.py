@@ -45,6 +45,7 @@ class DraftIn(BaseModel):
     conversion_event: str = "lead"
     daily_budget: float = Field(gt=0, le=100000)
     locations: List[Location] = Field(min_length=1, max_length=50)
+    age_min: int = Field(default=18, ge=18, le=65)
     # Meta lead ads
     page_id: Optional[str] = None
     lead_form_id: Optional[str] = None
@@ -144,6 +145,50 @@ async def forms(page_id: str, ctx: WorkspaceContext = Depends(workspace_member("
         return await provider_for(c).list_lead_forms(creds_for(c), page_id)
     except ProviderError as exc:
         raise HTTPException(502, exc.message)
+
+
+class FormIn(BaseModel):
+    name: str = Field(min_length=3, max_length=100)
+    questions: List[str] = Field(min_length=1, max_length=8)
+    privacy_url: HttpUrl
+    thank_you_url: Optional[HttpUrl] = None
+
+
+STANDARD_QUESTIONS = {"full name": "FULL_NAME", "name": "FULL_NAME", "phone number": "PHONE", "phone": "PHONE",
+                      "email": "EMAIL", "work email": "WORK_EMAIL", "company name": "COMPANY_NAME",
+                      "city": "CITY", "job title": "JOB_TITLE"}
+
+
+def meta_questions(labels: List[str]) -> list[dict]:
+    out, seen = [], set()
+    for i, label in enumerate(labels):
+        label = " ".join(label.split())[:80]
+        std = STANDARD_QUESTIONS.get(label.lower())
+        q = {"type": std} if std else {"type": "CUSTOM", "label": label, "key": f"q{i + 1}"}
+        if q["type"] != "CUSTOM" and q["type"] in seen:
+            continue
+        seen.add(q["type"])
+        out.append(q)
+    return out
+
+
+@router.post("/workspaces/{workspace_id}/meta/pages/{page_id}/forms", status_code=201)
+async def create_form(page_id: str, body: FormIn, ctx: WorkspaceContext = Depends(workspace_member("editor")),
+                      db: Session = Depends(get_db)):
+    """Create an instant (lead) form on the client's Page. Forms don't spend
+    money; they're only used once an ad points at them."""
+    c = _conn(db, ctx.id, "meta")
+    if not re.fullmatch(r"[\w-]+", page_id):
+        raise HTTPException(400, "Bad page id")
+    try:
+        form = await provider_for(c).create_lead_form(creds_for(c), page_id, body.name, meta_questions(body.questions),
+                                                      str(body.privacy_url), str(body.thank_you_url) if body.thank_you_url else None)
+    except ProviderError as exc:
+        raise HTTPException(502, exc.message)
+    audit.record(db, ctx.id, "meta.lead_form.create", user=ctx.user, provider="meta", target_type="lead_form",
+                 target_id=form["id"], detail={"page_id": page_id, "questions": body.questions})
+    db.commit()
+    return form
 
 
 @router.get("/workspaces/{workspace_id}/locations")

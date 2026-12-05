@@ -17,6 +17,10 @@ const Connections = lazy(() => import('./pages/Connections'));
 const Automation = lazy(() => import('./pages/Automation'));
 const Team = lazy(() => import('./pages/Team'));
 const Agency = lazy(() => import('./pages/Agency'));
+const Create = lazy(() => import('./pages/Create'));
+const MetaWizard = lazy(() => import('./pages/MetaWizard'));
+const Business = lazy(() => import('./pages/Business'));
+const Insights = lazy(() => import('./pages/Insights'));
 
 function Home() {
   const { me } = useAuth();
@@ -54,7 +58,12 @@ export default function FlashApp() {
                   <Route path="/agency" element={<Agency />} />
                   <Route path="/w/:wsId" element={<Overview />} />
                   <Route path="/w/:wsId/campaigns" element={<Campaigns />} />
+                  <Route path="/w/:wsId/create" element={<Create />} />
+                  <Route path="/w/:wsId/create/meta" element={<MetaWizard />} />
+                  <Route path="/w/:wsId/create/:provider" element={<CampaignNew />} />
                   <Route path="/w/:wsId/campaigns/new" element={<CampaignNew />} />
+                  <Route path="/w/:wsId/business" element={<Business />} />
+                  <Route path="/w/:wsId/insights" element={<Insights />} />
                   <Route path="/w/:wsId/campaigns/:draftId" element={<CampaignDetail />} />
                   <Route path="/w/:wsId/reports" element={<Reports />} />
                   <Route path="/w/:wsId/connections" element={<Connections />} />

@@ -27,6 +27,7 @@ _DAILY_CLICKS = {"d-m-a5": 3, "d-g-a3": 45}
 _COUNTRIES = {"meta": ["ID", "SG", "MY"], "google": ["ID", "SG"]}
 
 _created: dict[str, dict] = {}
+_forms: dict[str, dict] = {}
 
 
 class DemoProvider:
@@ -53,12 +54,17 @@ class DemoProvider:
         ]
 
     async def fetch_insights(self, creds: Credentials, since: date, until: date) -> list[dict]:
+        # Other demo accounts perform a little differently from the two
+        # original ones, so category benchmarks have a spread to show.
+        k = 1.0 if creds.account_id in ("act_100000001", "1234567890") else \
+            0.7 + int(hashlib.sha256(creds.account_id.encode()).hexdigest()[:4], 16) / 0xFFFF * 0.8
         rows = []
         d = since
         while d <= until:
             for cid, cname, ads in _CAMPAIGNS[self.name]:
                 for ad_id, ad_name in ads:
                     cpc, cr, pr, aov = _PROFILE[ad_id]
+                    cpc, cr = cpc * k, cr / k ** 0.5
                     for country in _COUNTRIES[self.name]:
                         seed = int(hashlib.sha256(f"{ad_id}{d}{country}".encode()).hexdigest()[:8], 16)
                         rnd = random.Random(seed)
@@ -69,7 +75,7 @@ class DemoProvider:
                         rows.append({
                             "level": "ad", "date": d, "campaign_id": cid, "campaign_name": cname,
                             "ad_id": ad_id, "ad_name": ad_name, "country": country,
-                            "spend": spend, "impressions": clicks * rnd.randint(40, 70), "clicks": clicks,
+                            "spend": spend, "impressions": int(clicks * rnd.randint(40, 70) * k ** 0.5), "clicks": clicks,
                             "leads": leads, "purchases": purchases, "purchase_value": purchases * aov,
                         })
             d += timedelta(days=1)
@@ -114,4 +120,11 @@ class DemoProvider:
         return [{"id": "demo-page-1", "name": "Demo Clinic"}]
 
     async def list_lead_forms(self, creds: Credentials, page_id: str) -> list[dict]:
-        return [{"id": "demo-form-1", "name": "Free consultation form", "status": "ACTIVE"}]
+        made = [{"id": fid, "name": f["name"], "status": "ACTIVE"} for fid, f in _forms.items() if f["page_id"] == page_id]
+        return [{"id": "demo-form-1", "name": "Free consultation form", "status": "ACTIVE"}, *made]
+
+    async def create_lead_form(self, creds: Credentials, page_id: str, name: str, questions: list[dict],
+                               privacy_url: str, thank_you_url: str | None = None) -> dict:
+        fid = f"demo-form-{len(_forms) + 2}"
+        _forms[fid] = {"page_id": page_id, "name": name, "questions": questions, "privacy_url": privacy_url}
+        return {"id": fid, "name": name, "status": "ACTIVE"}

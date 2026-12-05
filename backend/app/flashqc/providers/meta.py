@@ -148,6 +148,19 @@ class MetaProvider:
         forms = await self._paged(f"{page_id}/leadgen_forms", token, {"fields": "id,name,status", "limit": 100})
         return [f for f in forms if f.get("status") == "ACTIVE"]
 
+    async def create_lead_form(self, creds: Credentials, page_id: str, name: str, questions: list[dict],
+                               privacy_url: str, thank_you_url: Optional[str] = None) -> dict:
+        """Instant form on the Page. ``questions`` are Meta question objects
+        (FULL_NAME, PHONE, EMAIL, ... or CUSTOM with a label and key)."""
+        token = await self._page_token(creds, page_id)
+        body = {"name": name[:100], "questions": questions,
+                "privacy_policy": {"url": privacy_url, "link_text": "Privacy policy"},
+                "locale": "en_US", "block_display_for_non_targeted_viewer": True}
+        if thank_you_url:
+            body["follow_up_action_url"] = thank_you_url
+        data = await self._call("POST", f"{page_id}/leadgen_forms", token, body)
+        return {"id": data["id"], "name": name, "status": "ACTIVE"}
+
     async def search_locations(self, creds: Credentials, query: str, country_code: Optional[str]) -> list[dict]:
         params = {"type": "adgeolocation", "q": query, "location_types": ["country", "region", "city"], "limit": 25}
         if country_code:
@@ -203,16 +216,21 @@ class MetaProvider:
         first looks for what a previous, interrupted attempt already made."""
         acct, token = creds.account_id, creds.access_token
         currency = spec["currency"]
+        special = spec.get("special_ad_categories") or []
         existing = await self.find_campaign_by_marker(creds, marker)
         if existing:
             campaign_id = existing["campaign_id"]
         else:
-            campaign_id = (await self._call("POST", f"{acct}/campaigns", token, {
+            body = {
                 "name": f"{spec['name']} · {marker}", "objective": "OUTCOME_LEADS", "status": "PAUSED",
-                "special_ad_categories": spec.get("special_ad_categories") or [],
+                "special_ad_categories": special,
                 "daily_budget": to_minor(spec["daily_budget"], currency),
                 "bid_strategy": "LOWEST_COST_WITHOUT_CAP", "buying_type": "AUCTION",
-            }))["id"]
+            }
+            if special:  # Meta requires the countries a special-category campaign runs in
+                body["special_ad_category_country"] = sorted({loc["country_code"] for loc in spec["locations"]
+                                                              if loc.get("country_code")})
+            campaign_id = (await self._call("POST", f"{acct}/campaigns", token, body))["id"]
 
         adsets = (await self._call("GET", f"{campaign_id}/adsets", token, {"fields": "id"})).get("data", [])
         if adsets:
@@ -231,7 +249,9 @@ class MetaProvider:
                 "name": f"{spec['name']} - audience", "campaign_id": campaign_id, "status": "ACTIVE",
                 "optimization_goal": "LEAD_GENERATION", "billing_event": "IMPRESSIONS",
                 "destination_type": "ON_AD", "promoted_object": {"page_id": spec["page_id"]},
-                "targeting": {"geo_locations": geo, "age_min": spec.get("age_min", 18),
+                "targeting": {"geo_locations": geo,
+                              # special categories must target all adults
+                              "age_min": 18 if special else spec.get("age_min", 18),
                               "targeting_automation": {"advantage_audience": 1}},
             }))["id"]
 

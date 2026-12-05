@@ -232,3 +232,50 @@ class Integration(Base):
     encrypted_secret = Column(Text, nullable=True)
     key_hash = Column(String, nullable=True, unique=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class BusinessProfile(Base):
+    """What we know about the client's business, read from their website and
+    corrected by them. One per workspace. Drives category benchmarks, campaign
+    suggestions and copy drafts."""
+    __tablename__ = "fq_business_profiles"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("fq_workspaces.id", ondelete="CASCADE"), nullable=False, unique=True)
+    website_url = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="empty")  # empty / ready / failed
+    scan_error = Column(Text, nullable=True)
+    scanned_at = Column(DateTime(timezone=True), nullable=True)
+    name = Column(String, nullable=True)
+    category = Column(String, nullable=True)
+    category_confidence = Column(Numeric(4, 3), nullable=True)
+    category_source = Column(String, nullable=True)  # rules / ai / user
+    summary = Column(Text, nullable=True)
+    services = Column(JSON, nullable=False, default=list)
+    audiences = Column(JSON, nullable=False, default=list)
+    offers = Column(JSON, nullable=False, default=list)
+    locations = Column(JSON, nullable=False, default=list)  # place names seen on the site
+    keywords = Column(JSON, nullable=False, default=list)
+    images = Column(JSON, nullable=False, default=list)  # absolute https image URLs from the site
+    contact = Column(JSON, nullable=False, default=dict)  # phone / whatsapp / email
+    language = Column(String, nullable=True)
+    page_text = Column(Text, nullable=True)  # trimmed visible text, for re-analysis
+    suggestions = Column(JSON, nullable=False, default=dict)
+    analysis_source = Column(String, nullable=True)  # rules / ai
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class CategoryBenchmark(Base):
+    """Anonymous medians per business category, built from every workspace's
+    synced results. Only written when at least MIN_WORKSPACES workspaces in a
+    category share a currency, so no single client's numbers can be read back."""
+    __tablename__ = "fq_category_benchmarks"
+    __table_args__ = (UniqueConstraint("category", "provider", "currency", "is_demo"),)
+    id = Column(String, primary_key=True, default=generate_uuid)
+    is_demo = Column(Boolean, nullable=False, default=False)  # demo data never mixes with real
+    category = Column(String, nullable=False)
+    provider = Column(String, nullable=False)
+    currency = Column(String, nullable=False)
+    workspaces = Column(Integer, nullable=False)
+    window_days = Column(Integer, nullable=False)
+    metrics = Column(JSON, nullable=False)  # {"cpl": {"p25":..,"median":..,"p75":..}, "ctr": .., "cpc": ..}
+    computed_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

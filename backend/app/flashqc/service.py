@@ -154,6 +154,32 @@ def thresholds(s: AutomationSettings) -> M.Thresholds:
     return M.Thresholds(min_spend=Decimal(s.min_spend), min_impressions=s.min_impressions)
 
 
+def _daily(rows, since: date, until: date) -> list[dict]:
+    """Spend, clicks and leads per day (every day in range, zeros included) for charts."""
+    by = {}
+    for r in rows:
+        d = by.setdefault(r.date, [0.0, 0, 0.0])
+        d[0] += float(r.spend)
+        d[1] += r.clicks
+        d[2] += float(r.leads)
+    out, d = [], since
+    while d <= until:
+        s, c, ld = by.get(d, (0.0, 0, 0.0))
+        out.append({"date": d.isoformat(), "spend": round(s, 2), "clicks": c, "leads": ld})
+        d += timedelta(days=1)
+    return out
+
+
+def _previous(db: Session, ws_id: str, provider, since: date, until: date, country) -> dict:
+    """The same number of days just before the range, for "up/down vs before"."""
+    span = (until - since).days + 1
+    p_until = since - timedelta(days=1)
+    p_since = p_until - timedelta(days=span - 1)
+    t = M.totals(_row(r) for r in _filtered(db, ws_id, provider, p_since, p_until, country).all())
+    sm = M.summary(t, None, None)
+    return {"since": p_since, "until": p_until, **{k: sm[k] for k in ("spend", "leads", "cost_per_lead", "clicks", "cpc", "roas")}}
+
+
 def overview(db: Session, ws: Workspace, since: date, until: date, provider: Optional[str] = None,
              country: Optional[str] = None, goal: Optional[str] = None) -> dict:
     conns = db.query(AdConnection).filter(AdConnection.workspace_id == ws.id).all()
@@ -182,5 +208,7 @@ def overview(db: Session, ws: Workspace, since: date, until: date, provider: Opt
             for p in sorted({r.provider for r in rows})
         },
         "ads": [M.as_dict(a) for a in ads],
+        "daily": _daily(rows, since, until) if len(currencies) <= 1 else None,
+        "previous": _previous(db, ws.id, provider, since, until, country) if len(currencies) <= 1 else None,
         "next_steps": M.next_steps(ads, all(c.status == "connected" for c in conns) and bool(conns), has_crm),
     }

@@ -10,7 +10,7 @@ const EVENTS = {
   google: [['lead', 'Lead form or enquiry'], ['purchase', 'Purchase'], ['call', 'Phone call']],
 };
 
-function LocationPicker({ wsId, provider, value, onChange }) {
+export function LocationPicker({ wsId, provider, value, onChange }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [error, setError] = useState(null);
@@ -63,12 +63,12 @@ function Lines({ label, hint, value, onChange, max }) {
 }
 
 export default function CampaignNew() {
-  const { wsId } = useParams();
+  const { wsId, provider: preset } = useParams();
   const navigate = useNavigate();
   const conns = useLoad(`${ws(wsId)}/connections`);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(preset ? 1 : 0);
   const [f, setF] = useState({
-    provider: '', name: '', goal: 'leads', offer: '', business: '', conversion_event: 'lead', daily_budget: 20, locations: [],
+    provider: preset || '', name: '', goal: 'leads', offer: '', business: '', conversion_event: 'lead', daily_budget: 20, locations: [],
     page_id: '', lead_form_id: '', primary_text: '', headline: '', description: '', image_url: '',
     keywords: [''], headlines: [''], descriptions: [''], landing_page: '',
   });

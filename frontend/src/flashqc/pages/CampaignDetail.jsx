@@ -4,6 +4,7 @@ import { api, ws } from '../api';
 import { money } from '../format';
 import { useToast } from '../../context/ToastContext';
 import { useLoad } from '../useLoad';
+import AdPreview from '../AdPreview';
 import { Button, Card, ErrorState, Field, Loading, Modal, PageHeader, Status, inputClass } from '../ui';
 
 function Row({ label, children }) {
@@ -88,7 +89,12 @@ export default function CampaignDetail() {
               <Row label="Primary text"><span className="whitespace-pre-line">{p.creative.primary_text}</span></Row>
               <Row label="Headline">{p.creative.headline}</Row>
               {p.creative.description && <Row label="Description">{p.creative.description}</Row>}
-              <Row label="Image">{p.creative.image_url ? <img src={p.creative.image_url} alt="Ad creative" className="max-h-48 rounded border border-stone-200" /> : '—'}</Row>
+              <Row label="How it looks">
+                <div className="max-w-[360px]">
+                  <AdPreview pageName={p.account?.name?.replace(/ \(Meta\)$/, '')} text={p.creative.primary_text} image={p.creative.image_url}
+                             headline={p.creative.headline} description={p.creative.description} />
+                </div>
+              </Row>
             </>
           ) : (
             <>
@@ -133,7 +139,7 @@ export default function CampaignDetail() {
           )}
         </Card>
       )}
-      <p className="mt-6 text-sm"><Link className="text-coral-700 underline" to={`/w/${wsId}/campaigns`}>Back to campaigns</Link></p>
+      <p className="mt-6 text-sm"><Link className="text-coral-700 underline" to={`/w/${wsId}/campaigns`}>Back to my ads</Link></p>
 
       {activateOpen && (
         <Modal title="Turn on this campaign?" onClose={() => setActivateOpen(false)}>

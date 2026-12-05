@@ -11,6 +11,7 @@ import sys
 
 from app.database import SessionLocal
 from app.flashqc.automation import analyze
+from app.flashqc.insights import refresh_benchmarks
 from app.flashqc.audit import RedactingFilter
 from app.flashqc.models import AdConnection, Workspace
 from app.flashqc.service import settings_for, sync_connection
@@ -37,6 +38,11 @@ async def run_once(days: int = 30) -> dict:
             except Exception:  # noqa: BLE001
                 log.exception("analysis failed for workspace %s", ws_id)
             summary["workspaces"] += 1
+    with SessionLocal() as db:
+        try:
+            summary["benchmarks"] = refresh_benchmarks(db)
+        except Exception:  # noqa: BLE001
+            log.exception("benchmark refresh failed")
     return summary
 
 

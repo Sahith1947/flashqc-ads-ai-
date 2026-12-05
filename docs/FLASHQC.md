@@ -72,6 +72,38 @@ minimum spend, impressions and 3 results. Totals in different currencies are nev
 ROI is shown only when CRM revenue and other costs are both known. AI only rewrites the
 already-computed facts into sentences.
 
+### Website reading, business profile and insights
+1. **Read the site** (`app/flashqc/website.py`). The client pastes a URL. We fetch the home page
+   plus up to 3 linked pages (about, services, pricing, contact). SSRF guards: http(s) on ports
+   80/443 only, DNS resolved by us and private/loopback/link-local/reserved addresses refused,
+   the connection pinned to the checked IP (TLS still verified against the real host name),
+   every redirect re-checked (max 4), HTML only, 1.5 MB cap per page, 10 s timeout. No website?
+   The client can paste a description instead.
+2. **Understand it** (`categories.py`, `profile.py`). Rules always run: page title, headings,
+   schema.org JSON-LD (name, address, phone), offers and prices, WhatsApp/phone/email links,
+   usable photos, and a whole-word keyword classifier over 14 business categories. When
+   `GEMINI_API_KEY` is set (and the workspace isn't a demo) the model rewrites the summary,
+   services, audiences and search phrases from the page text and may correct the category. It
+   is told to use only what the site says. A category the client picks is never overridden.
+3. **Store it** in `fq_business_profiles` (one per workspace): the fields above, the trimmed page
+   text (for re-analysis) and the generated suggestions.
+4. **Suggest a first Meta lead ad**: offer, locations, minimum age, lead-form questions for the
+   category, daily budget, three copy drafts (AI, or three rule-based drafts with different
+   angles), photos from the site, and checks (e.g. Meta special ad category for housing, credit
+   and jobs, which is declared automatically and forces 18+ targeting).
+5. **Category benchmarks** (`insights.py`, refreshed by the hourly worker into
+   `fq_category_benchmarks`): last-30-day cost per lead, CTR and CPC per workspace, grouped by
+   category, platform and currency; quartiles stored only when 3+ workspaces contribute. Demo
+   and real data never mix.
+6. **Insights** per workspace, all computed in code: comparison with the category (outside the
+   middle half only), week-over-week cost per lead, creative fatigue (CTR down 30%+), cheapest
+   and dearest country, unusual spend (3 standard deviations), CRM lead quality by campaign. AI
+   only writes the short summary, from those findings.
+
+The guided Meta flow (`/w/:id/create/meta`) uses all of this, can create the lead form on the
+client's Page, and saves a draft that still goes through the paused-create and owner-activation
+rules below.
+
 ### CRM and wacrm
 wacrm's public API (checked Dec 2026, `docs/public-api.md` in ArnasDon/wacrm) has contacts,
 conversations, messages and signed outbound webhooks (`message.received`,
@@ -165,5 +197,7 @@ Overview shows. It writes nothing and exits 1 if any figure differs by more than
 | Google Search: draft, preview, create paused, activate | Works on demo provider. Real calls need a Google Cloud project approved for the Google Ads API (Explorer/Basic access). |
 | Lead Ads webhook, CRM API, wacrm webhook | Works in tests with signatures. wacrm conversations arrive as leads without ad attribution; wacrm has no deals or sale values, so qualified/sale events must come from a wacrm automation step or another CRM. |
 | Scheduled sync, alerts, recommendations, approvals | Works locally (`python -m app.flashqc.worker`). Auto-pause is off by default. |
+| Website reading, profile, suggestions, guided Meta ad | Works on demo sample sites and in tests (SSRF guards tested). Real sites need outbound internet on the API host. AI parts need `GEMINI_API_KEY`; without it rule-based versions are used. |
+| Category benchmarks and insights | Works on demo data (5 demo dental accounts). Real benchmarks appear once 3+ clients of a category have results. |
 | Hosting | Not deployed: Vercel, Supabase and Railway projects still need to be created. |
 
