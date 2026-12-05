@@ -139,6 +139,6 @@ app.include_router(optimization.router, prefix="/api/v1/optimization", tags=["op
 
 # Mount static files for uploads
 import os
-uploads_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
+uploads_dir = os.getenv("UPLOAD_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")

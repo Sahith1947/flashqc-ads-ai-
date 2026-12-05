@@ -63,7 +63,7 @@ import shutil
 from pathlib import Path
 import os
 
-UPLOAD_DIR = Path(__file__).parent.parent.parent.parent / "uploads"
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or (Path(__file__).parent.parent.parent.parent / "uploads"))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post("/upload")

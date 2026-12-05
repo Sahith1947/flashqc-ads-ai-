@@ -120,7 +120,7 @@ except ImportError:
     fal_client = None
 
 # Setup uploads directory
-UPLOAD_DIR = Path(__file__).parent.parent.parent.parent / "uploads"
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or (Path(__file__).parent.parent.parent.parent / "uploads"))
 UPLOAD_DIR = UPLOAD_DIR.resolve()
 os.makedirs(UPLOAD_DIR, mode=0o755, exist_ok=True)
 
