@@ -1,7 +1,9 @@
-# FlashQC Digi Ads
+# FlashQC Digi AI Ads
 
-This fork adds **FlashQC Digi Ads**: client workspaces, Meta and Google Ads connections,
-campaign building (created paused), reporting and automation. See
+This fork adds **FlashQC Digi AI Ads**: client workspaces, Meta and Google Ads connections,
+campaign building (created paused), reporting and automation, website reading with AI
+suggestions, Free/Growth/Pro plans with Stripe billing, an agency revenue panel, and
+Google sign-in with self sign-up. See
 [docs/FLASHQC.md](docs/FLASHQC.md). It is built on Agentic Ads Studio below; the original
 MIT license and copyright notice in `LICENSE` still apply.
 

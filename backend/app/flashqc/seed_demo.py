@@ -15,7 +15,8 @@ from app.core.security import get_password_hash
 from app.core.token_encryption import encrypt_token
 from app.database import SessionLocal
 from app.models import Role, User
-from app.flashqc.models import AdConnection, DailyInsight, Integration, Lead, Workspace, WorkspaceMember
+from app.flashqc.billing import plans
+from app.flashqc.models import Payment, Subscription, AdConnection, DailyInsight, Integration, Lead, Workspace, WorkspaceMember
 from app.flashqc import insights, profile
 from app.flashqc.service import settings_for, sync_connection
 from app.flashqc.automation import analyze
@@ -32,6 +33,36 @@ def _user(db, email, name, pw, admin=False):
             u.roles.append(role)
     db.flush()
     return u
+
+
+def _seed_billing(db):
+    """Fake plans and invoices so the admin billing panel has something to
+    show. Only touches demo workspaces that have no subscription yet."""
+    now = datetime.now(timezone.utc)
+    mix = {"Sunrise Dental (demo)": ("growth", "month", "active", 4),
+           "Demo peer clinic 1": ("pro", "year", "active", 1),
+           "Demo peer clinic 2": ("growth", "month", "trialing", 0),
+           "Demo peer clinic 3": ("growth", "month", "past_due", 2),
+           "Demo peer clinic 4": ("growth", "month", "canceled", 2)}
+    for name, (plan, interval, status, months) in mix.items():
+        ws = db.query(Workspace).filter(Workspace.name == name, Workspace.is_demo.is_(True)).first()
+        if ws is None or db.query(Subscription).filter_by(workspace_id=ws.id).first():
+            continue
+        p = plans.get(plan)
+        started = now - timedelta(days=30 * months + 3)
+        db.add(Subscription(workspace_id=ws.id, plan=plan, interval=interval, status=status, source="demo",
+                            started_at=started, trial_used=True,
+                            canceled_at=now - timedelta(days=9) if status == "canceled" else None,
+                            current_period_end=now + timedelta(days=11 if status == "trialing" else 20)))
+        amount = p.yearly_usd if interval == "year" else p.monthly_usd
+        for m in range(months):
+            paid_at = started + timedelta(days=14 + 30 * m)
+            db.add(Payment(workspace_id=ws.id, provider_invoice_id=f"demo_{ws.id[:8]}_{m}", number=f"DEMO-{m + 1:04d}",
+                           amount=amount, currency="USD", status="paid", plan=plan, paid_at=paid_at))
+        if status == "past_due":
+            db.add(Payment(workspace_id=ws.id, provider_invoice_id=f"demo_{ws.id[:8]}_failed", number="DEMO-FAILED",
+                           amount=amount, currency="USD", status="failed", plan=plan))
+    db.commit()
 
 
 async def main():
@@ -106,6 +137,7 @@ async def main():
             p = profile.get_or_create(db, ws.id)
             p.suggestions = profile.suggest(db, ws, p)  # now with the benchmark
         db.commit()
+        _seed_billing(db)
     print("Demo data ready. Sign in as admin@agency.example.com or owner@sunrise.example.com.")
 
 

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CircleHelp, Info, TriangleAlert, CheckCircle2, X } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { CircleHelp, Info, Sparkles, TriangleAlert, CheckCircle2, X } from 'lucide-react';
 import { GLOSSARY } from './glossary';
+import { isUpgrade } from './format';
 
 const BTN = {
   primary: 'bg-coral-600 text-white shadow-sm hover:bg-coral-700 disabled:bg-stone-300 disabled:text-stone-600 disabled:shadow-none',
@@ -66,7 +67,23 @@ export function Skeleton({ className = 'h-4 w-full' }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-md bg-stone-200/70 ${className}`} />;
 }
 
+// The API answers 402 with a message that points to Plan & billing when a
+// plan limit is hit; show that as an upgrade prompt, not as an error.
+export function UpgradeNote({ message }) {
+  const { wsId } = useParams();
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-coral-200 bg-coral-50 p-4 text-sm text-coral-900">
+      <Sparkles className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+      <div>
+        <p>{message}</p>
+        {wsId && <Link to={`/w/${wsId}/billing`} className="mt-2 inline-block font-medium underline underline-offset-2">See plans</Link>}
+      </div>
+    </div>
+  );
+}
+
 export function ErrorState({ message, onRetry }) {
+  if (isUpgrade(message)) return <UpgradeNote message={message} />;
   return (
     <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
       <TriangleAlert className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />

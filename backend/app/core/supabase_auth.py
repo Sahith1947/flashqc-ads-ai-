@@ -5,9 +5,11 @@ identity record. Enabled by AUTH_PROVIDER=supabase.
   Supabase access token as the Bearer token.
 - We verify it with the project's JWKS (asymmetric signing keys, the default
   for new Supabase projects) or, for legacy projects, SUPABASE_JWT_SECRET.
-- The token's ``sub`` links to ``users.external_auth_id``. A user row is only
+- The token's ``sub`` links to ``users.external_auth_id``. A user row is
   created for someone with a pending workspace invite or an agency admin email,
-  so signing up with Supabase alone grants nothing.
+  or, when FLASHQC_SELF_SIGNUP=1, for anyone whose email Supabase has verified
+  (Google sign-in, or a confirmed email sign-up). A new self sign-up owns
+  nothing until they create their own workspace, which starts on Free.
 """
 import os
 import time
@@ -69,6 +71,17 @@ def _admin_emails() -> set:
     return {e.strip().lower() for e in os.getenv("AGENCY_ADMIN_EMAILS", "").split(",") if e.strip()}
 
 
+def self_signup() -> bool:
+    return os.getenv("FLASHQC_SELF_SIGNUP", "0") == "1"
+
+
+def email_verified(claims: dict) -> bool:
+    """Supabase only issues a session after email confirmation (when 'Confirm
+    email' is on, the default) and Google returns verified emails; both set
+    user_metadata.email_verified."""
+    return (claims.get("user_metadata") or {}).get("email_verified") is True
+
+
 def user_for_claims(db: Session, claims: dict) -> Optional[User]:
     from app.flashqc.models import WorkspaceInvite  # local import: avoid cycle
 
@@ -90,9 +103,9 @@ def user_for_claims(db: Session, claims: dict) -> Optional[User]:
         WorkspaceInvite.email == email, WorkspaceInvite.accepted_at.is_(None),
         WorkspaceInvite.revoked_at.is_(None), WorkspaceInvite.expires_at > now).first()
     is_admin = email in _admin_emails()
-    if not invited and not is_admin:
+    if not invited and not is_admin and not (self_signup() and email_verified(claims)):
         return None
-    user = User(email=email, hashed_password="!supabase", name=claims.get("user_metadata", {}).get("name"),
+    user = User(email=email, hashed_password="!supabase", name=(claims.get("user_metadata") or {}).get("full_name") or (claims.get("user_metadata") or {}).get("name"),
                 external_auth_id=sub, is_active=True)
     if is_admin:
         role = db.query(Role).filter(Role.name == "agency_admin").first()

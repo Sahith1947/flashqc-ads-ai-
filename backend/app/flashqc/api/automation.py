@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.flashqc import audit
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.automation import analyze
@@ -48,6 +49,8 @@ def put_settings(body: SettingsIn, ctx: WorkspaceContext = Depends(workspace_mem
     owner_only = {"auto_pause_enabled", "min_spend", "min_impressions", "min_days", "pause_when_cost_above_multiple"}
     if owner_only & changes.keys() and ctx.role != "owner":
         raise HTTPException(403, "Only the workspace owner can change auto-pause.")
+    if changes.get("auto_pause_enabled"):
+        billing.require_feature(db, ctx.id, "auto_pause", "Automatic pausing is a Pro feature.")
     before = _settings_out(s)
     for k, v in changes.items():
         setattr(s, k, v)
@@ -77,6 +80,7 @@ def dismiss(rec_id: str, ctx: WorkspaceContext = Depends(workspace_member("edito
 
 @router.post("/workspaces/{workspace_id}/automation/run")
 async def run_now(ctx: WorkspaceContext = Depends(workspace_member("editor")), db: Session = Depends(get_db)):
+    billing.require_feature(db, ctx.id, "alerts", "Alerts and recommendations are a paid feature.")
     return await analyze(db, ctx.workspace)
 
 

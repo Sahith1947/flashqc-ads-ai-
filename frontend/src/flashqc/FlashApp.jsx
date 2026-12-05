@@ -21,18 +21,18 @@ const Create = lazy(() => import('./pages/Create'));
 const MetaWizard = lazy(() => import('./pages/MetaWizard'));
 const Business = lazy(() => import('./pages/Business'));
 const Insights = lazy(() => import('./pages/Insights'));
+const Signup = lazy(() => import('./pages/Signup'));
+const Welcome = lazy(() => import('./pages/Welcome'));
+const Pricing = lazy(() => import('./pages/Pricing'));
+const Billing = lazy(() => import('./pages/Billing'));
+const AdminBilling = lazy(() => import('./pages/AdminBilling'));
 
 function Home() {
   const { me } = useAuth();
   if (me.workspaces.length === 1 && !me.is_agency_admin) return <Navigate to={`/w/${me.workspaces[0].id}`} replace />;
   if (me.is_agency_admin) return <Navigate to="/agency" replace />;
   if (me.workspaces.length) return <Navigate to={`/w/${me.workspaces[0].id}`} replace />;
-  return (
-    <div className="mx-auto max-w-md p-8 text-center">
-      <h1 className="text-xl font-semibold">You don't have a workspace yet</h1>
-      <p className="mt-2 text-sm text-stone-600">Ask your agency to send you an invite, then open the link in the email.</p>
-    </div>
-  );
+  return <Navigate to="/welcome" replace />;
 }
 
 function Protected({ children }) {
@@ -53,9 +53,14 @@ export default function FlashApp() {
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="/accept-invite" element={<AcceptInvite />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/pricing" element={<Pricing />} />
+                <Route path="/welcome" element={<Protected><Welcome /></Protected>} />
                 <Route path="/" element={<Protected><Home /></Protected>} />
                 <Route element={<Protected><Layout /></Protected>}>
                   <Route path="/agency" element={<Agency />} />
+                  <Route path="/admin/billing" element={<AdminBilling />} />
+                  <Route path="/w/:wsId/billing" element={<Billing />} />
                   <Route path="/w/:wsId" element={<Overview />} />
                   <Route path="/w/:wsId/campaigns" element={<Campaigns />} />
                   <Route path="/w/:wsId/create" element={<Create />} />

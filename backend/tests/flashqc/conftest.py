@@ -12,7 +12,7 @@ from app.core.token_encryption import encrypt_token
 from app.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import Role, User
-from app.flashqc.models import AdConnection, Workspace, WorkspaceMember
+from app.flashqc.models import AdConnection, Subscription, Workspace, WorkspaceMember
 from app.flashqc.service import sync_connection
 
 
@@ -47,12 +47,14 @@ def headers(u):
     return {"Authorization": "Bearer " + create_access_token({"sub": u.id})}
 
 
-def make_workspace(db, role_users: dict, connect=True, sync=True):
+def make_workspace(db, role_users: dict, connect=True, sync=True, plan="pro"):
     ws = Workspace(name=f"Client {uuid.uuid4().hex[:6]}", is_demo=True)
     db.add(ws)
     db.flush()
     for role, u in role_users.items():
         db.add(WorkspaceMember(workspace_id=ws.id, user_id=u.id, role=role))
+    if plan != "free":  # most flow tests exercise paid features
+        db.add(Subscription(workspace_id=ws.id, plan=plan, interval="month", status="active", source="manual"))
     if connect:
         for p, acct in (("meta", "act_100000001"), ("google", "1234567890")):
             db.add(AdConnection(workspace_id=ws.id, provider=p, is_demo=True, status="connected",

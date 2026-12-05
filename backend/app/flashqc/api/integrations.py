@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core.token_encryption import decrypt_token, encrypt_token
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.flashqc import audit
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.models import AdConnection, DailyInsight, Integration, Lead
@@ -121,6 +122,7 @@ def integrations(ctx: WorkspaceContext = Depends(workspace_member("viewer")), db
 
 @router.put("/workspaces/{workspace_id}/integrations/wacrm")
 def set_wacrm(body: WacrmIn, ctx: WorkspaceContext = Depends(workspace_member("owner")), db: Session = Depends(get_db)):
+    billing.require_feature(db, ctx.id, "crm", "CRM and WhatsApp lead tracking is a paid feature.")
     i = db.query(Integration).filter(Integration.workspace_id == ctx.id, Integration.kind == "wacrm").first()
     if i is None:
         i = Integration(workspace_id=ctx.id, kind="wacrm")
@@ -133,6 +135,7 @@ def set_wacrm(body: WacrmIn, ctx: WorkspaceContext = Depends(workspace_member("o
 
 @router.post("/workspaces/{workspace_id}/integrations/crm-key")
 def new_crm_key(ctx: WorkspaceContext = Depends(workspace_member("owner")), db: Session = Depends(get_db)):
+    billing.require_feature(db, ctx.id, "crm", "CRM lead tracking is a paid feature.")
     key = "fqcrm_" + secrets.token_urlsafe(32)
     i = db.query(Integration).filter(Integration.workspace_id == ctx.id, Integration.kind == "crm_api").first()
     if i is None:

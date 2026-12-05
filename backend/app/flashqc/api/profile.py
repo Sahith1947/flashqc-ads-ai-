@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import get_current_active_user
 from app.database import get_db
 from app.flashqc import audit, categories, insights
+from app.flashqc.billing import service as billing
 from app.flashqc import profile as P
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.models import AdConnection, CategoryBenchmark
@@ -114,5 +115,7 @@ def get_insights(ctx: WorkspaceContext = Depends(workspace_member("viewer")), db
             "category_label": categories.get(p.category).label if p.category else None,
             "min_workspaces": insights.MIN_WORKSPACES}
     if explain:
-        body["summary"], body["summary_source"] = insights.summarise(items, ctx.workspace)
+        ok = bool(items) and billing.ai_allowed(db, ctx.workspace)
+        body["summary"], body["summary_source"] = insights.summarise(items, ctx.workspace, ok)
+        db.commit()
     return body

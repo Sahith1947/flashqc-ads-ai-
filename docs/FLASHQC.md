@@ -1,6 +1,6 @@
-# FlashQC Digi Ads
+# FlashQC Digi AI Ads
 
-FlashQC Digi Ads is a client-facing ad dashboard for agencies. Clients connect their own Meta and
+FlashQC Digi AI Ads is a client-facing ad dashboard for agencies. Clients connect their own Meta and
 Google Ads accounts, build campaigns (created paused), and see which ads are working.
 
 It is built on [Agentic Ads Studio](https://github.com/masgant99/nalarin-agentic-ads-studio)
@@ -117,6 +117,60 @@ sale values or Click-to-WhatsApp referral data. So:
   event includes `meta_leadgen_id`, it attaches to the same Meta lead so a person is counted once.
 - Meta Lead Ads webhook: `GET/POST /api/v1/fq/webhooks/meta` (verify token + `X-Hub-Signature-256`).
 
+### Plans and billing
+Three plans, defined in `backend/app/flashqc/billing/plans.py` (change prices there and in Stripe):
+
+| | Free | Growth ($29/mo, $290/yr) | Pro ($79/mo, $790/yr) |
+|---|---|---|---|
+| Who it's for | Trying ads for the first time | Businesses advertising every month | Teams, multi-location |
+| Platforms | Meta | Meta + Google | Meta + Google |
+| Live campaigns | 1 | 10 | Unlimited |
+| AI drafts per month | 25 | 300 | 1,500 |
+| Results history | 30 days | 13 months | 13 months |
+| Team members | 2 | 5 | 25 |
+| CSV, CRM/WhatsApp tracking, alerts | – | Yes | Yes |
+| Auto-pause (owner's rules) | – | – | Yes |
+| Trial | – | 14 days, once per business | – |
+
+Why this shape: Free lets a beginner launch one real Meta ad and see the value (website
+reading, guided ad, insights), so sign-ups convert without a sales call. The first paywall
+lands at the moment a business is getting results: a second campaign, Google, alerts, CSV.
+Pro is for agencies' bigger clients and multi-location teams; automatic pausing is there
+because it is the feature with the most direct money impact. Yearly is 2 months free.
+Ad spend is never billed by us; clients pay Meta/Google on their own accounts.
+
+Enforcement is server-side (`billing/service.py`): limits return HTTP 402 with a message
+the UI turns into an upgrade prompt. AI calls that go over the monthly allowance fall back to
+the rules-based drafts instead of failing. The effective plan is the subscription's plan while
+it is `trialing`, `active` or `past_due` (Stripe is still retrying); anything else is Free.
+
+Payments use Stripe Checkout and the Stripe customer portal (we never see card numbers):
+- `POST /fq/workspaces/{id}/billing/checkout` (owner) returns a Stripe Checkout URL.
+- `POST /fq/webhooks/stripe` verifies `Stripe-Signature` (HMAC, 5-minute window), stores each
+  event id once (`fq_billing_events`) and mirrors subscription and invoice state.
+- Webhook events to enable: `checkout.session.completed`, `customer.subscription.created`,
+  `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
+  `invoice.payment_failed`. Endpoint: `https://<vercel-domain>/api/v1/fq/webhooks/stripe`.
+- In demo mode (or with no Stripe key in demo) choosing a plan changes it at once with a
+  pretend payment.
+
+Admin panel `/admin/billing` (agency admins): MRR/ARR, paying clients, trials, failed
+payments, new/cancelled in 30 days, plan mix, monthly payments, and every client with
+"Change plan" for clients you bill yourself (bank transfer, comped pilots). A client paying
+by card is changed in Stripe, not here. Every plan change is in the audit log.
+
+### Sign-up and Google login
+With `FLASHQC_SELF_SIGNUP=1` anyone can create an account (`/signup`): Google, or an email
+link (Supabase), or email + password (local auth). After sign-in they name their business
+(`/welcome`), which creates one workspace they own on the Free plan, then go straight to
+reading their website. Agency admins still create client workspaces and invite people.
+With the flag off, it stays invite-only.
+
+Supabase setup for Google: Authentication → Sign In / Providers → Google → enable, paste the
+Google OAuth client ID and secret (create a "Web application" client in Google Cloud; its
+authorized redirect URI is `https://<project>.supabase.co/auth/v1/callback`). Keep "Confirm
+email" on so email sign-ups are verified; the API only creates accounts for verified emails.
+
 ## 3. Setup
 
 ### Local
@@ -148,6 +202,9 @@ API and worker (Railway, both services):
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FQ_META_REDIRECT_URI`, `META_WEBHOOK_VERIFY_TOKEN`, `META_API_VERSION` (default v27.0) | |
 | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `FQ_GOOGLE_REDIRECT_URI` | `GOOGLE_ADS_DEVELOPER_TOKEN` is optional since Google's Sept 2026 change |
 | `GEMINI_API_KEY` | Optional: AI copy and explanations |
+| `FLASHQC_SELF_SIGNUP` | `1` lets people sign up themselves (Free plan); unset = invite-only |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Server-only. Use test-mode keys first |
+| `STRIPE_PRICE_GROWTH_MONTH`, `STRIPE_PRICE_GROWTH_YEAR`, `STRIPE_PRICE_PRO_MONTH`, `STRIPE_PRICE_PRO_YEAR` | Price ids (`price_…`) of four recurring USD prices you create in Stripe |
 
 Frontend (Vercel): `VITE_AUTH_PROVIDER=supabase`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 (publishable by design). Nothing else; no provider tokens in the bundle.
@@ -197,6 +254,8 @@ Overview shows. It writes nothing and exits 1 if any figure differs by more than
 | Google Search: draft, preview, create paused, activate | Works on demo provider. Real calls need a Google Cloud project approved for the Google Ads API (Explorer/Basic access). |
 | Lead Ads webhook, CRM API, wacrm webhook | Works in tests with signatures. wacrm conversations arrive as leads without ad attribution; wacrm has no deals or sale values, so qualified/sale events must come from a wacrm automation step or another CRM. |
 | Scheduled sync, alerts, recommendations, approvals | Works locally (`python -m app.flashqc.worker`). Auto-pause is off by default. |
+| Plans, limits, billing page, admin revenue panel | Works on demo data and in tests (402 limits, webhook signature and replay, demo checkout, admin-only access). Real payments need a Stripe account and the env vars above; not yet tried against Stripe. |
+| Self sign-up, Google login, onboarding | Local sign-up and onboarding work and are tested. Google needs the Supabase Google provider set up; the verified-email rule is unit-tested. |
 | Website reading, profile, suggestions, guided Meta ad | Works on demo sample sites and in tests (SSRF guards tested). Real sites need outbound internet on the API host. AI parts need `GEMINI_API_KEY`; without it rule-based versions are used. |
 | Category benchmarks and insights | Works on demo data (5 demo dental accounts). Real benchmarks appear once 3+ clients of a category have results. |
 | Hosting | Not deployed: Vercel, Supabase and Railway projects still need to be created. |

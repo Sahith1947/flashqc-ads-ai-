@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BarChart3, Building2, House, Lightbulb, LogOut, Megaphone, Menu, Plug, Plus, Store, Users, X, Zap } from 'lucide-react';
+import { BarChart3, Building2, CreditCard, House, Landmark, Lightbulb, LogOut, Megaphone, Menu, Plug, Plus, Store, Users, X, Zap } from 'lucide-react';
 import { useAuth } from './auth';
+import { Logo } from './Brand';
 
 const MAIN = [
   ['', 'Home', House],
@@ -14,7 +15,10 @@ const SETTINGS = [
   ['connections', 'Ad accounts', Plug],
   ['automation', 'Alerts & automation', Zap],
   ['team', 'Team', Users],
+  ['billing', 'Plan & billing', CreditCard],
 ];
+
+const PLAN_LABEL = { free: 'Free', growth: 'Growth', pro: 'Pro' };
 
 function NavItem({ to, label, icon: Icon, end }) {
   return (
@@ -32,9 +36,7 @@ function Sidebar({ me, wsId, current, onSignOut }) {
   const many = me.workspaces.length > 1 || me.is_agency_admin;
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-5">
-      <a href="/" className="px-3 text-lg font-semibold tracking-tight text-stone-900">
-        FlashQC <span className="text-coral-700">Digi Ads</span>
-      </a>
+      <Logo className="px-3 text-[17px]" />
       {many ? (
         <label className="block px-1">
           <span className="mb-1 block px-2 text-xs font-medium text-stone-500">Business</span>
@@ -45,6 +47,11 @@ function Sidebar({ me, wsId, current, onSignOut }) {
           </select>
         </label>
       ) : current && <p className="px-3 text-sm font-medium text-stone-700">{current.name}</p>}
+      {current && (
+        <NavLink to={`/w/${wsId}/billing`} className="-mt-3 px-3 text-xs text-stone-500 hover:text-stone-800">
+          {PLAN_LABEL[current.plan] || 'Free'} plan{current.plan === 'free' ? ' · Upgrade' : ''}
+        </NavLink>
+      )}
 
       {wsId && (
         <NavLink to={`/w/${wsId}/create`}
@@ -68,7 +75,13 @@ function Sidebar({ me, wsId, current, onSignOut }) {
           </div>
         )}
         {me.is_agency_admin && (
-          <ul><li><NavItem to="/agency" label="All clients" Icon={Building2} /></li></ul>
+          <div>
+            <p className="mb-1 px-3 text-xs font-medium text-stone-500">Agency</p>
+            <ul className="space-y-0.5">
+              <li><NavItem to="/agency" label="All clients" icon={Building2} /></li>
+              <li><NavItem to="/admin/billing" label="Billing & revenue" icon={Landmark} /></li>
+            </ul>
+          </div>
         )}
       </nav>
 
@@ -116,7 +129,7 @@ export default function Layout() {
                   className="-ml-2 rounded-lg p-2 text-stone-700 hover:bg-stone-200/60">
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
-          <a href="/" className="font-semibold">FlashQC <span className="text-coral-700">Digi Ads</span></a>
+          <Logo className="text-[15px]" />
           {wsId ? (
             <NavLink to={`/w/${wsId}/create`} aria-label="Create an ad" className="-mr-1 rounded-lg bg-coral-600 p-2 text-white">
               <Plus className="h-5 w-5" aria-hidden="true" />

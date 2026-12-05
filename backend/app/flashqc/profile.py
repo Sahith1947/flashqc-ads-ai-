@@ -8,6 +8,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.flashqc import ai, categories
+from app.flashqc.billing import service as billing
 from app.flashqc.demo_sites import demo_fetch, is_demo_host
 from app.flashqc.models import AdConnection, BusinessProfile, CategoryBenchmark, Workspace
 from app.flashqc.website import FetchError, extract, fetch_html, read_site
@@ -91,7 +92,7 @@ async def scan(db: Session, ws: Workspace, url: str | None = None, pasted_text: 
                 "contact": {}, "images": [], "language": None, "headline_text": first, "text": text}
 
     cat_id, conf, _ = categories.classify(data["text"], data["headline_text"])
-    smart = _ai_read(data, cat_id, ws.is_demo)
+    smart = _ai_read(data, cat_id, not billing.ai_allowed(db, ws))
     source = "rules"
     if smart:
         source = "ai"
@@ -246,7 +247,7 @@ def checks(p: BusinessProfile) -> list[dict]:
 
 def suggest(db: Session, ws: Workspace, p: BusinessProfile) -> dict:
     cat = categories.get(p.category)
-    variants, copy_source = copy_variants(p, ws.is_demo)
+    variants, copy_source = copy_variants(p, not billing.ai_allowed(db, ws))
     name_bits = [p.services[0] if p.services else cat.label, p.locations[0] if p.locations else None]
     return {
         "category_label": cat.label,

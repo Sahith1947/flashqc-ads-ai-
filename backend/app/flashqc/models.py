@@ -279,3 +279,58 @@ class CategoryBenchmark(Base):
     window_days = Column(Integer, nullable=False)
     metrics = Column(JSON, nullable=False)  # {"cpl": {"p25":..,"median":..,"p75":..}, "ctr": .., "cpc": ..}
     computed_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Subscription(Base):
+    """The plan a workspace is on. No row means Free. ``source``: stripe (paid
+    through Stripe), manual (set by an agency admin, e.g. a comped account) or
+    demo (simulated checkout in demo mode)."""
+    __tablename__ = "fq_subscriptions"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("fq_workspaces.id", ondelete="CASCADE"), nullable=False, unique=True)
+    plan = Column(String, nullable=False, default="free")
+    interval = Column(String, nullable=False, default="month")  # month / year
+    status = Column(String, nullable=False, default="active")  # trialing / active / past_due / canceled
+    source = Column(String, nullable=False, default="stripe")
+    stripe_customer_id = Column(String, nullable=True, unique=True)
+    stripe_subscription_id = Column(String, nullable=True, unique=True)
+    current_period_end = Column(DateTime(timezone=True), nullable=True)
+    cancel_at_period_end = Column(Boolean, nullable=False, default=False)
+    trial_used = Column(Boolean, nullable=False, default=False)
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    canceled_at = Column(DateTime(timezone=True), nullable=True)
+    note = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Payment(Base):
+    """One invoice from the payment provider (paid or failed)."""
+    __tablename__ = "fq_payments"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("fq_workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider_invoice_id = Column(String, nullable=False, unique=True)
+    number = Column(String, nullable=True)
+    amount = Column(Numeric(12, 2), nullable=False)
+    currency = Column(String, nullable=False)
+    status = Column(String, nullable=False)  # paid / failed / refunded
+    plan = Column(String, nullable=True)
+    hosted_url = Column(String, nullable=True)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class BillingEvent(Base):
+    """Webhook events already processed, so a retried delivery does nothing twice."""
+    __tablename__ = "fq_billing_events"
+    id = Column(String, primary_key=True)  # provider's event id
+    type = Column(String, nullable=False)
+    received_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AiUsage(Base):
+    __tablename__ = "fq_ai_usage"
+    __table_args__ = (UniqueConstraint("workspace_id", "month"),)
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("fq_workspaces.id", ondelete="CASCADE"), nullable=False)
+    month = Column(String, nullable=False)  # YYYY-MM
+    requests = Column(Integer, nullable=False, default=0)

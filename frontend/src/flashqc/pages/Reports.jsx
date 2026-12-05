@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useAuth } from '../auth';
 import { api, ws } from '../api';
 import { money, num, pct, ratio, PROVIDER_NAME } from '../format';
 import { useToast } from '../../context/ToastContext';
 import { useLoad } from '../useLoad';
-import { Button, Card, Empty, ErrorState, Field, Loading, PageHeader, Table, inputClass } from '../ui';
+import { Button, Card, LinkButton, Empty, ErrorState, Field, Loading, PageHeader, Table, inputClass } from '../ui';
 
 const GROUPS = [['campaign', 'Campaign'], ['ad', 'Ad'], ['country', 'Country'], ['day', 'Day']];
 
@@ -42,8 +43,11 @@ export default function Reports() {
   const [days, setDays] = useState(30);
   const [country, setCountry] = useState('');
   const qs = `provider=${provider}&group=${group}&days=${days}${country ? `&country=${country}` : ''}`;
-  const { data, error, loading, reload } = useLoad(`${ws(wsId)}/reports?${qs}`);
+  const { data: loaded, error, loading, reload } = useLoad(`${ws(wsId)}/reports?${qs}`);
+  const data = error ? null : loaded; // never show an older range under a new label
   const { showError } = useToast();
+  const { me } = useAuth();
+  const free = (me.workspaces.find((w) => w.id === wsId)?.plan || 'free') === 'free';
   const cur = data?.account?.currency;
 
   async function download() {
@@ -62,7 +66,9 @@ export default function Reports() {
   return (
     <>
       <PageHeader title="Reports" subtitle={data?.account ? `${data.account.name} · ${data.account.currency} · ${data.account.timezone}` : null}
-                  action={<Button variant="primary" onClick={download} disabled={!data?.rows?.length}>Download CSV</Button>} />
+                  action={free
+                    ? <LinkButton to={`/w/${wsId}/billing`} title="CSV export is on the Growth plan">Download CSV · Growth</LinkButton>
+                    : <Button variant="primary" onClick={download} disabled={!data?.rows?.length}>Download CSV</Button>} />
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filters">
         <div className="inline-flex rounded-md border border-stone-300 bg-white p-0.5" role="tablist" aria-label="Platform">
           {['meta', 'google'].map((p) => (
@@ -76,7 +82,7 @@ export default function Reports() {
           </select></label>
         <label><span className="sr-only">Date range</span>
           <select className={select} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[7, 14, 30, 90].map((d) => <option key={d} value={d}>Last {d} days</option>)}
+            {[7, 14, 30, 90].map((d) => <option key={d} value={d}>Last {d} days{free && d > 30 ? ' · Growth' : ''}</option>)}
           </select></label>
         <label><span className="sr-only">Country</span>
           <select className={select} value={country} onChange={(e) => setCountry(e.target.value)}>

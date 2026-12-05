@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.deps import get_current_active_user, get_optional_user
 from app.core.security import get_password_hash
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.models import User
 from app.flashqc import audit
 from app.flashqc.access import WorkspaceContext, is_agency_admin, role_at_least, require_agency_admin, workspace_member
@@ -68,7 +69,8 @@ def me(user: User = Depends(get_current_active_user), db: Session = Depends(get_
         "is_agency_admin": admin,
         "auth_provider": "supabase" if supabase_auth.enabled() else "local",
         "demo_mode": demo_mode(),
-        "workspaces": [_ws_out(w, r) for w, r in rows],
+        "self_signup": supabase_auth.self_signup(),
+        "workspaces": [{**_ws_out(w, r), "plan": billing.plan_for(db, w.id).id} for w, r in rows],
     }
 
 
@@ -135,6 +137,7 @@ def _create_invite(db: Session, ws: Workspace, email: str, role: str, by: User) 
 
 @router.post("/workspaces/{workspace_id}/invites", status_code=201)
 def invite(body: InviteIn, ctx: WorkspaceContext = Depends(workspace_member("owner")), db: Session = Depends(get_db)):
+    billing.require_seat(db, ctx.id)
     out = _create_invite(db, ctx.workspace, body.email, body.role, ctx.user)
     db.commit()
     return out

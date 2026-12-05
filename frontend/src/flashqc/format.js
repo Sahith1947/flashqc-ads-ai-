@@ -18,3 +18,10 @@ export function when(iso) {
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 export const PROVIDER_NAME = { meta: 'Meta', google: 'Google Ads' };
+export function day(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+export const PLAN_NAME = { free: 'Free', growth: 'Growth', pro: 'Pro' };
+// The API answers 402 with a message pointing to Plan & billing when a plan limit is hit.
+export const isUpgrade = (message) => typeof message === 'string' && message.includes('Plan & billing');

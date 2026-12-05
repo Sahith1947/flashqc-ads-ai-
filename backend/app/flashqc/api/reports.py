@@ -14,6 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.flashqc import metrics as M
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.models import AdConnection, DailyInsight
@@ -23,14 +24,19 @@ router = APIRouter()
 
 
 def _range(db, ws_id, days: int, since: Optional[date], until: Optional[date]):
+    conn = db.query(AdConnection).filter(AdConnection.workspace_id == ws_id, AdConnection.status == "connected").first()
+    today = account_today(conn) if conn else date.today()
     if since and until:
         if since > until or (until - since).days > 400:
             raise HTTPException(400, "Pick a range of up to 400 days.")
-        return since, until
-    conn = db.query(AdConnection).filter(AdConnection.workspace_id == ws_id, AdConnection.status == "connected").first()
-    today = account_today(conn) if conn else date.today()
-    end = today - timedelta(days=1)  # yesterday: today is still incomplete
-    return end - timedelta(days=days - 1), end
+    else:
+        until = today - timedelta(days=1)  # yesterday: today is still incomplete
+        since = until - timedelta(days=days - 1)
+    keep = billing.history_floor_days(db, ws_id)
+    if since < today - timedelta(days=keep):
+        raise HTTPException(402, f"Your plan shows the last {keep} days of results. "
+                                 "Upgrade to Growth on Plan & billing to see further back.")
+    return since, until
 
 
 @router.get("/workspaces/{workspace_id}/overview")
@@ -99,6 +105,7 @@ def report_csv(ctx: WorkspaceContext = Depends(workspace_member("viewer")), db: 
                provider: str = Query(..., pattern="^(meta|google)$"), group: str = "campaign",
                days: int = Query(30, ge=1, le=365), since: Optional[date] = None, until: Optional[date] = None,
                country: Optional[str] = None):
+    billing.require_feature(db, ctx.id, "csv", "CSV export is a paid feature.")
     s, u = _range(db, ctx.id, days, since, until)
     rows = _report(db, ctx.id, provider, s, u, country, group)
     buf = io.StringIO()
@@ -150,8 +157,10 @@ def explain(ctx: WorkspaceContext = Depends(workspace_member("viewer")), db: Ses
     facts = [f"{a['ad_name']}: {a['status']}. {a['reason']}" for a in data["ads"][:8]]
     fallback = " ".join(facts[:3]) or "No ads have results yet."
     key = os.getenv("GEMINI_API_KEY")
-    if not key or ctx.workspace.is_demo:
+    if not key or ctx.workspace.is_demo or not billing.ai_allowed(db, ctx.workspace):
+        db.commit()
         return {"text": fallback, "source": "rules"}
+    db.commit()
     try:
         import google.generativeai as genai
         genai.configure(api_key=key)

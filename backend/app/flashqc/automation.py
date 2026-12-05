@@ -16,6 +16,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.flashqc import audit, metrics as M
+from app.flashqc.billing.service import plan_for
 from app.flashqc.models import AdConnection, CampaignDraft, DailyInsight, Recommendation, Workspace
 from app.flashqc.providers import ProviderError
 from app.flashqc.service import (account_today, ad_stats, creds_for, crm_stats, provider_for, settings_for,
@@ -93,6 +94,8 @@ async def analyze(db: Session, ws: Workspace) -> dict:
 
 async def _auto_pause(db, ws, conn, ads, s, since, until) -> list:
     if not s.auto_pause_enabled or os.getenv("FLASHQC_AUTOPAUSE_DISABLED", "0") == "1":
+        return []
+    if "auto_pause" not in plan_for(db, ws.id).features:  # plan was downgraded
         return []
     days_with_data = db.query(DailyInsight.date).filter(DailyInsight.connection_id == conn.id,
                                                         DailyInsight.date >= since).distinct().count()

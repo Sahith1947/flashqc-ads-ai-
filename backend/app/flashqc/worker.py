@@ -11,6 +11,7 @@ import sys
 
 from app.database import SessionLocal
 from app.flashqc.automation import analyze
+from app.flashqc.billing.service import plan_for
 from app.flashqc.insights import refresh_benchmarks
 from app.flashqc.audit import RedactingFilter
 from app.flashqc.models import AdConnection, Workspace
@@ -34,7 +35,8 @@ async def run_once(days: int = 30) -> dict:
                     run = await sync_connection(db, c, days=days)
                     summary["synced" if run.status == "ok" else "failed"] += 1
             try:
-                await analyze(db, ws)
+                if "alerts" in plan_for(db, ws_id).features:
+                    await analyze(db, ws)
             except Exception:  # noqa: BLE001
                 log.exception("analysis failed for workspace %s", ws_id)
             summary["workspaces"] += 1

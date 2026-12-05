@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.flashqc import audit
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.models import AdConnection, ApprovalRequest, CampaignDraft
@@ -224,11 +225,13 @@ def _template_copy(b: CopyIn) -> dict:
 
 
 @router.post("/workspaces/{workspace_id}/campaigns/copy")
-def generate_copy(body: CopyIn, ctx: WorkspaceContext = Depends(workspace_member("editor"))):
+def generate_copy(body: CopyIn, ctx: WorkspaceContext = Depends(workspace_member("editor")), db: Session = Depends(get_db)):
     """Draft copy. Everything returned is editable; nothing is published."""
     key = os.getenv("GEMINI_API_KEY")
-    if not key or ctx.workspace.is_demo:
+    if not key or ctx.workspace.is_demo or not billing.ai_allowed(db, ctx.workspace):
+        db.commit()
         return {**_template_copy(body), "source": "template"}
+    db.commit()
     try:
         import json
         import google.generativeai as genai
@@ -309,6 +312,7 @@ async def publish(draft_id: str, ctx: WorkspaceContext = Depends(workspace_membe
         raise HTTPException(400, " ".join(issues))
     if d.provider_campaign_id:
         return _out(d)  # already created; publishing again is a no-op
+    billing.require_campaign_slot(db, ctx.id)
     now = datetime.now(timezone.utc)
     stale = d.status == "publishing" and d.updated_at and d.updated_at < now - timedelta(minutes=3)
     # Claim the draft atomically so two clicks can't publish twice.

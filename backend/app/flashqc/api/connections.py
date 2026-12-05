@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.token_encryption import encrypt_token
 from app.database import get_db
+from app.flashqc.billing import service as billing
 from app.flashqc import audit
 from app.flashqc.access import WorkspaceContext, workspace_member
 from app.flashqc.models import AdConnection
@@ -56,6 +57,8 @@ def list_connections(ctx: WorkspaceContext = Depends(workspace_member("viewer"))
 def start(provider: str, request: Request, response: Response,
           ctx: WorkspaceContext = Depends(workspace_member("owner")), db: Session = Depends(get_db)):
     provider = _provider(provider)
+    if provider == "google":
+        billing.require_feature(db, ctx.id, "google", "Google Ads is a paid feature.")
     now = datetime.now(timezone.utc)
     state = jwt.encode({"purpose": "fq_connect", "sub": ctx.user.id, "ws": ctx.id, "p": provider,
                         "n": secrets.token_urlsafe(12), "exp": now + timedelta(minutes=10)},

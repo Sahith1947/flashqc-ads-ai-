@@ -221,7 +221,7 @@ def workspace_insights(db: Session, ws: Workspace) -> list[dict]:
     return sorted(out, key=lambda i: order[i["severity"]])
 
 
-def summarise(items: list[dict], ws: Workspace) -> tuple[str, str]:
+def summarise(items: list[dict], ws: Workspace, ai_ok: bool = False) -> tuple[str, str]:
     """Plain-English paragraph for a beginner. AI writes it when available;
     otherwise a rules version. The AI only sees numbers already computed."""
     if not items:
@@ -230,7 +230,7 @@ def summarise(items: list[dict], ws: Workspace) -> tuple[str, str]:
         "Explain these ad account findings to a small-business owner who is new to ads, in at most 4 short "
         "sentences. Use only the facts given; don't add numbers. End with the single most useful next step. "
         'Return JSON {"summary": "..."}.\n' + "\n".join(f"- {i['title']}: {i['detail']}" for i in items[:8]),
-        ws.is_demo)
+        not ai_ok)
     if data and isinstance(data.get("summary"), str):
         return data["summary"][:800], "ai"
     warn = [i for i in items if i["severity"] == "warn"]

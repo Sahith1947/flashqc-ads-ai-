@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, configureApi } from './api';
 
-// VITE_AUTH_PROVIDER=supabase: sign in with an emailed link (Supabase Auth).
+// VITE_AUTH_PROVIDER=supabase: Google or an emailed link (Supabase Auth).
 // Otherwise: email + password against the FastAPI backend (dev and demo).
 const MODE = import.meta.env.VITE_AUTH_PROVIDER === 'supabase' ? 'supabase' : 'local';
 let supabase = null;
@@ -72,12 +72,26 @@ export function AuthProvider({ children }) {
         localStorage.setItem('fq_token', data.access_token);
         await refresh();
       },
-      async sendLink(email, next = '/') {
+      // create: true is sign-up (the API only lets the account in when
+      // self sign-up is on, or the email has an invite).
+      async sendLink(email, next = '/', create = false) {
         const { error } = await (await sb()).auth.signInWithOtp({
           email,
-          options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}${next}` },
+          options: { shouldCreateUser: create, emailRedirectTo: `${window.location.origin}${next}` },
         });
         if (error) throw error;
+      },
+      async signInWithGoogle(next = '/') {
+        const { error } = await (await sb()).auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: `${window.location.origin}${next}` },
+        });
+        if (error) throw error;
+      },
+      async signUpWithPassword(email, password, name) {
+        const data = await api('/fq/signup', { method: 'POST', body: { email, password, name } });
+        localStorage.setItem('fq_token', data.access_token);
+        await refresh();
       },
       async signOut() {
         if (MODE === 'supabase') await (await sb()).auth.signOut();
