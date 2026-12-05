@@ -24,6 +24,13 @@ async def get_current_user(
 
     payload = decode_access_token(token)
     if payload is None:
+        from app.core import supabase_auth
+        if supabase_auth.enabled():
+            claims = supabase_auth.verify(token)
+            user = supabase_auth.user_for_claims(db, claims) if claims else None
+            if user is None:
+                raise credentials_exception
+            return user
         raise credentials_exception
 
     user_id: str = payload.get("sub")

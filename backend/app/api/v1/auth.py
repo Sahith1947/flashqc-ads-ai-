@@ -25,6 +25,14 @@ from app.schemas.auth import (
 router = APIRouter()
 
 
+def _local_auth_only():
+    """With AUTH_PROVIDER=supabase, Supabase is the only way to sign in."""
+    from app.core import supabase_auth
+    if supabase_auth.enabled():
+        raise HTTPException(status_code=status.HTTP_410_GONE,
+                            detail="Password sign-in is disabled. Use the email sign-in link.")
+
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 @limiter.limit("3/minute")
 async def register(
@@ -34,6 +42,7 @@ async def register(
     current_user: User = Depends(get_current_active_user)
 ):
     """Register a new user (admin only)"""
+    _local_auth_only()
     # Check if current user has admin role or is superuser
     if not current_user.is_superuser and not current_user.has_role("admin"):
         raise HTTPException(
@@ -77,6 +86,7 @@ async def login(
     db: Session = Depends(get_db)
 ):
     """Login and get access and refresh tokens (OAuth2 form)"""
+    _local_auth_only()
     user = db.query(User).filter(User.email == username).first()
 
     if not user or not verify_password(password, user.hashed_password):
@@ -115,6 +125,7 @@ async def login(
 @limiter.limit("5/minute")
 async def login_json(request: Request, user_data: UserLogin, db: Session = Depends(get_db)):
     """Login with JSON body and get access and refresh tokens"""
+    _local_auth_only()
     user = db.query(User).filter(User.email == user_data.email).first()
 
     if not user or not verify_password(user_data.password, user.hashed_password):

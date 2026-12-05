@@ -25,6 +25,11 @@ def upgrade() -> None:
     # plaintext tokens we cannot hash without the raw client-side values,
     # and leaving them as ''-defaulted rows would violate the new unique
     # index. Users simply log in again.
+    # The baseline migration builds the schema from current models, so on a
+    # fresh database refresh_tokens already has token_hash. Skip in that case.
+    cols = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("refresh_tokens")}
+    if "token_hash" in cols:
+        return
     op.execute("DELETE FROM refresh_tokens")
     op.drop_index("ix_refresh_tokens_token", table_name="refresh_tokens")
     op.drop_column("refresh_tokens", "token")
