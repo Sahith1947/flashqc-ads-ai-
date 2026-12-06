@@ -43,6 +43,8 @@ class User(Base):
     name = Column(String, nullable=True)
     is_active = Column(Boolean, default=True)
     is_superuser = Column(Boolean, default=False)
+    # Supabase Auth user id (sub claim) when AUTH_PROVIDER=supabase.
+    external_auth_id = Column(String, unique=True, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -576,3 +578,6 @@ class MutationAudit(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User")
+
+# FlashQC tables live in their own module; import so Base.metadata sees them.
+from app.flashqc import models as _flashqc_models  # noqa: E402,F401

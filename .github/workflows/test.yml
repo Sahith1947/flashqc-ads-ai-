@@ -46,7 +46,9 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
-          SECRET_KEY: test-secret-key-for-ci
+          SECRET_KEY: test-secret-key-for-ci-0123456789abcdef
+          # Throwaway key for CI only; the app refuses to start without one.
+          OAUTH_TOKEN_ENCRYPTION_KEY: Zmxhc2hxYy1jaS1vbmx5LWtleS1ub3Qtc2VjcmV0MDA=
           GEMINI_API_KEY: mock-key
           FAL_AI_API_KEY: mock-key
         run: |

@@ -45,6 +45,14 @@ export default {
     extend: {
       colors: {
         amber: accent,
+        // FlashQC accent: a restrained coral. 600/700 pass WCAG AA with white text.
+        coral: { 50: '#fdf3f0', 100: '#fbe3dc', 200: '#f5c2b4', 300: '#ec9c86', 400: '#e07357', 500: '#d4583c',
+                 600: '#c4452d', 700: '#a63923', 800: '#86301e', 900: '#5e2316' },
+        canvas: '#f6f5f2',
+      },
+      boxShadow: {
+        card: '0 1px 2px rgba(28, 25, 23, 0.04), 0 1px 1px rgba(28, 25, 23, 0.03)',
+        lift: '0 4px 16px rgba(28, 25, 23, 0.08)',
       },
     },
   },

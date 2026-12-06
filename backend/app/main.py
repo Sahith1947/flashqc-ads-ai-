@@ -142,3 +142,15 @@ import os
 uploads_dir = os.getenv("UPLOAD_DIR") or os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
+
+# FlashQC Digi Ads: client workspaces, connections, reports, campaigns.
+import logging as _logging
+from app.flashqc.api import router as flashqc_router
+from app.flashqc.audit import RedactingFilter
+
+for _h in _logging.getLogger().handlers + [_logging.lastResort]:
+    if _h is not None:
+        _h.addFilter(RedactingFilter())
+for _name in ("uvicorn.error", "uvicorn.access", "flashqc", "httpx"):
+    _logging.getLogger(_name).addFilter(RedactingFilter())
+app.include_router(flashqc_router, prefix="/api/v1/fq", tags=["flashqc"])

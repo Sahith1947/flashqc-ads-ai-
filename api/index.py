@@ -23,6 +23,24 @@ from app.main import app  # noqa: E402
 log = logging.getLogger("vercel")
 
 
+def _add_missing_columns() -> None:
+    """create_all() makes new tables but never alters existing ones.
+
+    Databases created before FlashQC lack users.external_auth_id (added by
+    alembic d5f1a7c3e902), so add it here. Idempotent on Postgres.
+    """
+    from sqlalchemy import text
+
+    from app.database import engine
+
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS external_auth_id VARCHAR"))
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_external_auth_id "
+            "ON users (external_auth_id)"))
+
+
 def _bootstrap_database() -> None:
     """Create tables, default roles, and the first admin on a fresh database.
 
@@ -32,6 +50,7 @@ def _bootstrap_database() -> None:
         import init_db
 
         init_db.init_db()
+        _add_missing_columns()
         init_db.seed_roles_and_permissions()
         email, password = os.getenv("ADMIN_EMAIL"), os.getenv("ADMIN_PASSWORD")
         if email and password:
@@ -71,4 +90,12 @@ async def daily_sync(request: Request):
             results["optimization_scan"] = f"error: {type(exc).__name__}"
     finally:
         db.close()
+    # FlashQC: sync every connected client ad account, then analysis/alerts.
+    try:
+        from app.flashqc.worker import run_once
+
+        results["flashqc_sync"] = await run_once()
+    except Exception as exc:
+        log.exception("FlashQC sync failed")
+        results["flashqc_sync"] = f"error: {type(exc).__name__}"
     return results
