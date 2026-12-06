@@ -32,7 +32,7 @@ MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10MB for images
 MAX_VIDEO_SIZE = 500 * 1024 * 1024  # 500MB for videos
 
 # Local upload dir for fallback
-UPLOAD_DIR = Path(__file__).parent.parent.parent.parent / "uploads"
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR") or (Path(__file__).parent.parent.parent.parent / "uploads"))
 UPLOAD_DIR = UPLOAD_DIR.resolve()
 os.makedirs(UPLOAD_DIR, mode=0o755, exist_ok=True)
 

@@ -13,6 +13,8 @@ const backendProxyTarget = process.env.VITE_BACKEND_PROXY_TARGET || 'http://loca
 
 export default defineConfig({
   plugins: [react()],
+  // NEXT_PUBLIC_* lets the Supabase-Vercel integration's public URL/anon key reach the build
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   server: {
     proxy: {
       '/api': {
