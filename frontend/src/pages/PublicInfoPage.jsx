@@ -1,9 +1,9 @@
 import React from 'react';
 import { BarChart3, ExternalLink, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { APP_NAME, APP_LOGO, APP_OPERATOR, APP_OPERATOR_URL } from '../lib/branding';
+import { APP_NAME, APP_LOGO, APP_OPERATOR, APP_OPERATOR_URL, APP_CONTACT_EMAIL } from '../lib/branding';
 
-const updatedAt = 'July 22, 2026';
+const updatedAt = 'December 6, 2026';
 
 const sections = {
     about: {
@@ -11,9 +11,9 @@ const sections = {
         title: APP_NAME,
         summary: `A private advertising operations platform used by ${APP_OPERATOR} to connect authorized ad accounts, review performance, and manage campaigns with human approval.`,
         content: [
-            ['What the platform does', `${APP_NAME} brings Google Ads, Meta Ads, and TikTok Ads reporting into one authenticated workspace. Google Ads users explicitly choose an authorized customer account before any campaign data is loaded.`],
+            ['What the platform does', `${APP_NAME} brings Google Ads, Meta Ads, and TikTok Ads reporting into one authenticated workspace. Each user signs in with their own Meta, Google or TikTok login and explicitly chooses which ad account to connect before any campaign data is loaded.`],
             ['Human-controlled changes', 'Campaign changes are never executed silently. New Google Search campaigns are created paused, and every create, pause, enable, or negative-keyword action requires an explicit operator confirmation after a preview.'],
-            ['Who operates it', `The platform is operated by ${APP_OPERATOR}, an Indonesian digital marketing agency. Access is limited to authorized operators who manage advertising accounts on behalf of ${APP_OPERATOR} and its clients.`],
+            ['Who operates it', `The platform is operated by ${APP_OPERATOR}, a digital marketing agency based in Vijayawada, Andhra Pradesh, India. Access is limited to authorized operators who manage advertising accounts on behalf of ${APP_OPERATOR} and its clients.`],
         ],
     },
     privacy: {
@@ -21,13 +21,24 @@ const sections = {
         title: 'Privacy Policy',
         summary: `How ${APP_OPERATOR} and ${APP_NAME} collect, use, protect, and delete information connected through advertising providers.`,
         content: [
-            ['Information we collect', `We process account identifiers, campaign configuration, and performance metrics that an authorized user permits through Google Ads or another advertising provider. We also process the name and email used to authenticate to ${APP_NAME}. We do not request or store Google account passwords.`],
-            ['How information is used', 'Provider data is used only to display advertising performance, prepare reports, and carry out campaign actions explicitly requested and confirmed by an authorized operator. We do not sell Google user data, use it for advertising profiles, or transfer it to data brokers.'],
+            ['Information we collect', `We process account identifiers, campaign configuration, and performance metrics that an authorized user permits through Meta (Facebook and Instagram), Google Ads or TikTok Ads. For Meta this includes ad account IDs and names, campaigns, ad sets, ads, pixels, and the names and IDs of Facebook Pages the user manages. We also process the name and email used to authenticate to ${APP_NAME}. We never request or store Facebook, Google or TikTok passwords.`],
+            ['How information is used', 'Provider data is used only to display advertising performance, prepare reports, and carry out campaign actions explicitly requested and confirmed by an authorized operator. We do not sell Meta, Google or TikTok user data, use it for advertising profiles, or transfer it to data brokers.'],
             ['Google API Services user data', "Our use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. Google Ads OAuth credentials are used only to provide the user-facing advertising management features described on this page."],
+            ['Meta Platform data', `Data received through the Meta Marketing API and Pages API is used only to show the connected user their own ad performance and to create or change campaigns they explicitly confirm. We comply with the Meta Platform Terms and Developer Policies and do not share Meta Platform data with third parties for their own use.`],
             ['Security', 'OAuth access and refresh tokens are encrypted at rest. Application passwords and machine API keys are hashed. Production traffic uses HTTPS, provider credentials are not exposed to the browser after OAuth, and reporting bots have read-only access with no campaign write routes.'],
-            ['Retention and deletion', `Advertising connection data is retained while the connection is active and needed to provide the service. An operator can disconnect an account in ${APP_NAME}. Users may also revoke access in their Google Account permissions. To request deletion of account data or OAuth credentials, contact the address below; verified requests are processed within 30 days.`],
+            ['Retention and deletion', `Advertising connection data is retained while the connection is active and needed to provide the service. An operator can disconnect an account in ${APP_NAME}. Users may also revoke access at any time in Facebook Settings > Business Integrations, or in their Google or TikTok account permissions. To request deletion of account data or OAuth credentials, contact the address below; verified requests are processed within 30 days.`],
             ['Sharing and processors', 'We share data only with infrastructure providers needed to operate the service or when required by law. We do not allow those providers to use Google user data for independent advertising purposes.'],
-            ['Contact', `Privacy and data deletion requests: privacy@your-domain.example. Operator: ${APP_OPERATOR}.`],
+            ['Contact', `Privacy and data deletion requests: ${APP_CONTACT_EMAIL}. Data deletion instructions: ${typeof window !== 'undefined' ? window.location.origin : ''}/data-deletion. Operator: ${APP_OPERATOR}.`],
+        ],
+    },
+    'data-deletion': {
+        eyebrow: 'Privacy',
+        title: 'Data Deletion Instructions',
+        summary: `How to remove your data from ${APP_NAME}.`,
+        content: [
+            ['Remove the app from Facebook', 'Open Facebook, go to Settings & privacy > Settings > Business Integrations, find this app, and click Remove. This immediately stops our access to your Meta ad accounts and Pages.'],
+            ['Disconnect inside the app', `Sign in to ${APP_NAME}, open Overview, click Manage account on the Meta Ads card, and disconnect. Your stored access token is deactivated.`],
+            ['Request full deletion', `Email ${APP_CONTACT_EMAIL} from the address you use to sign in, with the subject "Data deletion request". We permanently delete your account, connected ad account records and encrypted tokens within 30 days and confirm by email.`],
         ],
     },
     terms: {
@@ -35,12 +46,12 @@ const sections = {
         title: 'Terms of Service',
         summary: `Rules for authorized use of ${APP_NAME} and its advertising-provider integrations.`,
         content: [
-            ['Authorized use', `${APP_NAME} is for authorized ${APP_OPERATOR} operators and approved client advertising accounts. Users must have permission to access every connected account and must comply with Google Ads policies, applicable laws, and client instructions.`],
+            ['Authorized use', `${APP_NAME} is for authorized ${APP_OPERATOR} operators and approved client advertising accounts. Users must have permission to access every connected account and must comply with Meta, Google Ads and TikTok advertising policies, applicable laws, and client instructions.`],
             ['Operator responsibility', 'Users are responsible for reviewing campaign details, budgets, targeting, and previews before confirmation. Enabling a campaign may cause advertising spend. The platform does not guarantee campaign performance, leads, revenue, or return on ad spend.'],
             ['Prohibited use', 'Users may not bypass access controls, connect accounts without authorization, extract credentials, resell provider data, automate abusive activity, or use the platform to violate advertising-provider policies.'],
             ['Availability and changes', 'The service depends on third-party advertising APIs and may be interrupted by provider outages, account restrictions, policy changes, or access-level reviews. Features may be changed to preserve security, compliance, or provider compatibility.'],
             ['Suspension and termination', 'Access may be suspended when an account is compromised, authorization is withdrawn, policies are violated, or continued operation could harm a client, provider, or the platform.'],
-            ['Contact', `Questions about these terms: privacy@your-domain.example. Operator: ${APP_OPERATOR}.`],
+            ['Contact', `Questions about these terms: ${APP_CONTACT_EMAIL}. Operator: ${APP_OPERATOR}.`],
         ],
     },
 };
@@ -94,6 +105,7 @@ export default function PublicInfoPage({ page }) {
                     <Link to="/about" className="hover:text-amber-800">About</Link>
                     <Link to="/privacy" className="hover:text-amber-800">Privacy</Link>
                     <Link to="/terms" className="hover:text-amber-800">Terms</Link>
+                    <Link to="/data-deletion" className="hover:text-amber-800">Data deletion</Link>
                     <a href={APP_OPERATOR_URL} target="_blank" rel="noreferrer" className="hover:text-amber-800">{APP_OPERATOR}</a>
                 </div>
             </footer>

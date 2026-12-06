@@ -61,6 +61,7 @@ function App() {
                   <Route path="/about" element={<PublicInfoPage page="about" />} />
                   <Route path="/privacy" element={<PublicInfoPage page="privacy" />} />
                   <Route path="/terms" element={<PublicInfoPage page="terms" />} />
+                  <Route path="/data-deletion" element={<PublicInfoPage page="data-deletion" />} />
                   {/* Stale deep-link guard: /overview was never a route (nav
                       targets the index); redirect instead of rendering a blank
                       SPA fallback. */}
