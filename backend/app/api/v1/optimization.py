@@ -19,7 +19,9 @@ from app.core.executor import (
 )
 from app.models import User
 
-router = APIRouter(prefix="/optimization", tags=["optimization"])
+# Prefix is applied once in main.py (/api/v1/optimization). Adding it here too
+# produced /api/v1/optimization/optimization/* and every panel call 404ed.
+router = APIRouter()
 
 
 class EvaluateMutationRequest(BaseModel):

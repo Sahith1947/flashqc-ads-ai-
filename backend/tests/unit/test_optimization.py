@@ -104,3 +104,32 @@ def test_proposal_token_service(monkeypatch):
     )
     assert ok is False
     assert reason == "bad-signature"
+
+
+class TestOptimizationRoutes:
+    """Regression: the router used to carry its own '/optimization' prefix on
+    top of the one main.py adds, so the frontend's /api/v1/optimization/status
+    call returned 404 and the Overview panel never loaded."""
+
+    def test_status_route_is_mounted_once(self, client, auth_headers):
+        response = client.get("/api/v1/optimization/status", headers=auth_headers)
+        assert response.status_code == 200
+        assert "auto_enabled" in response.json()
+
+    def test_double_prefixed_route_is_gone(self, client, auth_headers):
+        response = client.get("/api/v1/optimization/optimization/status", headers=auth_headers)
+        assert response.status_code == 404
+
+    def test_evaluate_route_is_mounted_once(self, client, auth_headers):
+        response = client.post(
+            "/api/v1/optimization/evaluate",
+            headers=auth_headers,
+            json={
+                "provider": "meta",
+                "account_id": "act_1",
+                "action": "campaign.pause",
+                "payload": {"campaign_id": "1"},
+            },
+        )
+        assert response.status_code == 200
+        assert "mode" in response.json()
