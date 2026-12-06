@@ -392,9 +392,11 @@ async def create_campaign(
 ):
     """Create a new Search campaign. Always created PAUSED -- activating it
     is a separate, explicit action (see /campaigns/{id}/enable)."""
-    _require_configured()
+    # Cheapest, caller-fixable checks first: confirmation, then a connection,
+    # then server configuration.
     _require_confirmed(body.confirm)
     connection = _get_active_connection(db, current_user.id)
+    _require_configured()
     try:
         refresh_token = decrypt_token(connection.encrypted_refresh_token)
         await get_valid_access_token(db, connection)
@@ -421,9 +423,11 @@ async def pause_campaign(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    _require_configured()
+    # Cheapest, caller-fixable checks first: confirmation, then a connection,
+    # then server configuration.
     _require_confirmed(body.confirm)
     connection = _get_active_connection(db, current_user.id)
+    _require_configured()
     try:
         refresh_token = decrypt_token(connection.encrypted_refresh_token)
         await get_valid_access_token(db, connection)
@@ -446,9 +450,11 @@ async def enable_campaign(
 ):
     """Activate a campaign -- the one write action that starts real spend.
     Requires confirm=true like every other write action here."""
-    _require_configured()
+    # Cheapest, caller-fixable checks first: confirmation, then a connection,
+    # then server configuration.
     _require_confirmed(body.confirm)
     connection = _get_active_connection(db, current_user.id)
+    _require_configured()
     try:
         refresh_token = decrypt_token(connection.encrypted_refresh_token)
         await get_valid_access_token(db, connection)
@@ -469,9 +475,11 @@ async def add_negative_keywords(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    _require_configured()
+    # Cheapest, caller-fixable checks first: confirmation, then a connection,
+    # then server configuration.
     _require_confirmed(body.confirm)
     connection = _get_active_connection(db, current_user.id)
+    _require_configured()
     try:
         refresh_token = decrypt_token(connection.encrypted_refresh_token)
         await get_valid_access_token(db, connection)

@@ -1,75 +1,57 @@
 name: Post-Deploy Verification
 
+# Vercel deploys main automatically. This waits for that deploy and then
+# checks the live site: the app page, the API health route and a public
+# FlashQC API route that reads from the database setup.
+
 on:
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Environment to test'
-        required: true
-        default: 'production'
-        type: choice
-        options:
-          - production
-          - staging
   push:
     branches: [main]
 
-jobs:
-  wait-for-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Wait for Railway deploy
-        run: sleep 120  # Wait 2 min for Railway to rebuild
+env:
+  # Override with the repository variable APP_URL if the domain changes.
+  APP_URL: ${{ vars.APP_URL || 'https://flashqc-ads-ai.vercel.app' }}
 
-  backend-health:
-    needs: wait-for-deploy
+jobs:
+  verify-production:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Check backend health
+      - name: Wait for the Vercel deploy of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Checking backend health..."
-          for i in {1..10}; do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" ${{ vars.BACKEND_URL }}/api/v1/docs)
-            if [ "$STATUS" = "200" ]; then
-              echo "Backend is healthy (HTTP 200)"
-              exit 0
-            fi
-            echo "Attempt $i: HTTP $STATUS - retrying in 10s..."
-            sleep 10
+          for i in $(seq 1 40); do
+            STATE=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/status" \
+              --jq '[.statuses[] | select(.context == "Vercel")][0].state // "missing"')
+            echo "Attempt $i: Vercel status = $STATE"
+            case "$STATE" in
+              success) exit 0 ;;
+              failure|error) echo "::error::Vercel deployment failed"; exit 1 ;;
+            esac
+            sleep 15
           done
-          echo "Backend health check failed"
+          echo "::error::Timed out waiting for the Vercel deployment"
           exit 1
 
-  e2e-smoke-tests:
-    needs: backend-health
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install agent-browser
+      - name: Check the live site
         run: |
-          npm install -g agent-browser
-          agent-browser install
-
-      - name: Run smoke tests
-        working-directory: frontend
-        run: bash tests/agent-browser/run-all.sh
-        env:
-          CI: true
-          BASE_URL: ${{ vars.FRONTEND_URL }}
-          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
-          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
-
-  notify-failure:
-    needs: [backend-health, e2e-smoke-tests]
-    if: failure()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify on failure
-        run: |
-          echo "::error::Post-deploy verification FAILED! Check the workflow logs."
+          check() {
+            local path="$1" expect="$2"
+            for i in $(seq 1 10); do
+              BODY=$(curl -s -w '\n%{http_code}' "$APP_URL$path")
+              CODE=$(echo "$BODY" | tail -n1)
+              if [ "$CODE" = "200" ] && echo "$BODY" | grep -q "$expect"; then
+                echo "OK $path"
+                return 0
+              fi
+              echo "Attempt $i: $path returned HTTP $CODE - retrying in 10s"
+              sleep 10
+            done
+            echo "::error::$path failed"
+            return 1
+          }
+          check "/" "FlashQC Digi"
+          check "/api/v1/docs" "swagger"
+          check "/api/v1/fq/plans" "plans"

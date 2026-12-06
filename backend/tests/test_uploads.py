@@ -4,13 +4,23 @@ from io import BytesIO
 from unittest.mock import patch, MagicMock
 
 
+
+# Minimal valid magic bytes: the upload route sniffs real content, not the name.
+IMAGE_BYTES = {
+    ".jpg": b"\xff\xd8\xff\xe0" + b"\x00" * 16,
+    ".jpeg": b"\xff\xd8\xff\xe0" + b"\x00" * 16,
+    ".png": b"\x89PNG\r\n\x1a\n" + b"\x00" * 16,
+    ".gif": b"GIF89a" + b"\x00" * 16,
+    ".webp": b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 16,
+}
+
 class TestFileUploads:
     """Tests for /api/v1/uploads endpoint."""
 
     def test_upload_image_success(self, client, auth_headers):
         """Test successful image upload."""
         # Create a fake image file
-        image_content = b"fake image content"
+        image_content = IMAGE_BYTES[".jpg"]
         files = {"file": ("test.jpg", BytesIO(image_content), "image/jpeg")}
 
         with patch('app.api.v1.uploads.settings') as mock_settings:
@@ -127,7 +137,7 @@ class TestFileUploads:
 
     def test_upload_to_r2_when_enabled(self, client, auth_headers):
         """Test upload goes to R2 when configured."""
-        image_content = b"fake image content"
+        image_content = IMAGE_BYTES[".png"]
         files = {"file": ("test.png", BytesIO(image_content), "image/png")}
 
         with patch('app.api.v1.uploads.settings') as mock_settings:
@@ -174,7 +184,8 @@ class TestFileUploads:
         ]
 
         for filename, content_type in image_types:
-            files = {"file": (filename, BytesIO(b"content"), content_type)}
+            ext = filename[filename.rfind("."):]
+            files = {"file": (filename, BytesIO(IMAGE_BYTES[ext]), content_type)}
 
             with patch('app.api.v1.uploads.settings') as mock_settings:
                 mock_settings.r2_enabled = False
